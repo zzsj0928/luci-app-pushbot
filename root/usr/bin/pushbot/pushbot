@@ -612,8 +612,30 @@ function getip(){
 		local hostIP=`get_hostipv4`
 		echo $hostIP
 	elif [ $1 == "wanipv6" ] ;then
-		[ ! -z "$ipv6_interface" ] && local wanIPv6=$(ip addr show ${ipv6_interface}|grep -v deprecated|grep -A1 'inet6 [^f:]'|sed -nr ':a;N;s#^ +inet6 ([a-f0-9:]+)/.+? scope global .*? valid_lft ([0-9]+sec) .*#\2 \1#p;ta'|sort -nr|head -n1|awk '{print $2}')
-		[ -z "$ipv6_interface" ] && local wanIPv6=$(ip addr show|grep -v deprecated|grep -A1 'inet6 [^f:]'|sed -nr ':a;N;s#^ +inet6 ([a-f0-9:]+)/.+? scope global .*? valid_lft ([0-9]+sec) .*#\2 \1#p;ta'|sort -nr|head -n1|awk '{print $2}')
+		local wanIPv6=$(
+			ip -6 -o addr show ${ipv6_interface:+dev "$ipv6_interface"} scope global |
+				awk '
+					$3 != "inet6" || $4 ~ /^[f:]/ { next }
+					{
+						split($4, address, "/")
+						for (i = 5; i < NF; i++) {
+							if ($i ~ /^(deprecated|tentative|dadfailed)$/) break
+							if ($i != "valid_lft") continue
+							lifetime = $(i + 1)
+							# iproute2 displays the 32-bit infinite lifetime as forever.
+							if (lifetime == "forever") lifetime = 4294967295
+							else if (lifetime !~ /^[0-9]+sec$/) break
+							lifetime += 0
+							if (lifetime > best_lifetime ||
+							    (lifetime == best_lifetime && address[1] > best_address)) {
+								best_lifetime = lifetime
+								best_address = address[1]
+							}
+							break
+						}
+					}
+					END { if (best_address != "") print best_address }'
+		)
 		[ -z "$wanIPv6" ] && echo "获取失败" && return
 		echo "$wanIPv6"
 	elif [ $1 == "hostipv6" ] ;then
