@@ -729,11 +729,46 @@ function getcpu(){
 
 # 获取SOC温度 （取所有传感器温度最大值）
 function soc_temp(){
+	if [ "$soc_code" = "pve" ]; then
+		pve_temp
+		return
+	fi
 	[ -z "$soc_code" ] && local soctemp=`sensors 2>/dev/null|grep °C|sed -nr 's#^.*:.*\+(.*)°C .*#\1#gp'|sort -nr|head -n1`
 	[ -z "$soc_code" ] && [ -z "$soctemp" ] && local soctemp=`cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null|sort -nr|head -n1|cut -c-2`
-	[ "$soc_code" == "pve" ] && [ ! -z "$pve_host" ] && local soctemp=`ssh -i ~/.ssh/id_rsa root@${pve_host} -p ${pve_port} sensors 2>/dev/null|grep °C|sed -nr 's#^.*:.*\+(.*)°C .*#\1#gp'|sort -nr|head -n1`
 	[ ! -z "$soctemp" ] && echo "$soctemp" && return
 	[ ! -z "$soc_code" ] && eval `echo "$soc_code"` 2>/dev/null
+}
+
+function pve_temp(){
+	local client=ssh readings
+	[ -n "$pve_host" ] || return 1
+	case "$(ssh -V 2>&1)" in
+		OpenSSH_*) ;;
+		*)
+			# 旧版 dbclient 会忽略不支持的 -o 选项并继续连接。
+			if ! ssh -o help 2>&1 | awk '
+				$1 == "BatchMode" { batch = 1 }
+				$1 == "StrictHostKeyChecking" { strict = 1 }
+				END { exit !(batch && strict) }'; then
+				client=/usr/libexec/ssh-openssh
+				[ -x "$client" ] || {
+					echo "$(date '+%Y-%m-%d %H:%M:%S') 【PVE】温度采集需要支持非交互主机密钥校验的 SSH 客户端，请安装 openssh-client" >> "$logfile"
+					return 1
+				}
+			fi
+			;;
+	esac
+	readings=$(timeout -k 2 8 "$client" -o BatchMode=yes -o StrictHostKeyChecking=yes \
+		-i ~/.ssh/id_rsa -p "${pve_port:-22}" "root@$pve_host" sensors </dev/null 2>/dev/null) || return 1
+	printf '%s\n' "$readings" | awk -F ':[[:space:]]*' '
+		$2 ~ /^[+-]?[0-9]+([.][0-9]+)?°C([[:space:]]|$)/ {
+			value = $2
+			sub(/°C.*/, "", value)
+			sub(/^[+]/, "", value)
+			if (!found || value + 0 > highest + 0) highest = value
+			found = 1
+		}
+		END { if (!found) exit 1; print highest }'
 }
 
 # 流量数据查询（数据源由全局变量 traffic_source 决定，启动时一次性探测）
@@ -1553,17 +1588,18 @@ function current_device(){
 # 检测 cpu 状态
 function cpu_load(){
 	if [ ! -z "$temperature_enable" ] && [ "$temperature_enable" -eq "1" ] && [ ! -z "$temperature" ]; then
-		[ -z "$temperature_time" ] && temperature_time=`date +%s`
 		local cpu_wendu=`soc_temp`;
-		[ -z "$cpu_wendu" ] && echo "`date "+%Y-%m-%d %H:%M:%S"`  【！！！】无法读取设备温度，请检查命令" >> ${logfile}
-
-		if [ `expr $cpu_wendu \> $temperature` -eq "1" ]; then
+		if [ -z "$cpu_wendu" ]; then
+			echo "`date "+%Y-%m-%d %H:%M:%S"`  【！！！】无法读取设备温度，请检查命令" >> ${logfile}
+			unset temperature_time
+		elif awk -v value="$cpu_wendu" -v limit="$temperature" 'BEGIN { exit !(value + 0 > limit + 0) }'; then
+			[ -n "$temperature_time" ] || temperature_time=$(date +%s)
 			echo "`date "+%Y-%m-%d %H:%M:%S"` 【！！警报！！】 CPU 温度过高: ${cpu_wendu}" >> ${logfile}
 		else
-			temperature_time=`date +%s`
+			unset temperature_time
 		fi
 
-		if [ "$((`date +%s`-$temperature_time))" -ge "300" ] && [ -z "$temperaturecd_time" ]; then
+		if [ -n "$temperature_time" ] && [ "$((`date +%s`-$temperature_time))" -ge "300" ] && [ -z "$temperaturecd_time" ]; then
 			title="CPU 温度过高！"
 			temperaturecd_time=`date +%s`
 			echo "`date "+%Y-%m-%d %H:%M:%S"` ${disturb_text} CPU 温度过高: ${cpu_wendu}" >> ${logfile}
@@ -2735,8 +2771,17 @@ function send(){
 # 保存脚本参数（函数内 $1 不继承调用者，需全局变量传递）
 SCRIPT_ARG="$1"
 
-# 初始化
-read_config
+# 未选择推送模板时 jq 会读取标准输入，后台采集应直接得到 EOF。
+read_config </dev/null
+
+if [ "$1" = "soc" ]; then
+	# 服务重启可能中断本次读取，先移除上一次测试结果。
+	rm -f "${dir}soc_tmp"
+	reading=$(soc_temp)
+	[ -n "$reading" ] || exit 1
+	printf '%s\n' "$reading" > "${dir}soc_tmp"
+	exit
+fi
 
 # ── 流量数据源探测（缓存到 /tmp，OpenWrt 重启后重新探测） ──
 function init_traffic_source() {
@@ -2803,7 +2848,7 @@ function init_firewall_mode() {
 }
 
 # 主进程启动或 blacklist 命令时探测
-if [ "$1" != "usage" ] && [ "$1" != "soc" ] && [ "$1" != "client" ] && [ "$1" != "test" ]; then
+if [ "$1" != "usage" ] && [ "$1" != "client" ] && [ "$1" != "test" ]; then
 	init_traffic_source
 	init_firewall_mode
 fi
@@ -2900,7 +2945,6 @@ if [ "$1" ] ;then
 		[ "$pushbot_enable" = "1" ] || exit 0
 		send
 	fi
-	[ $1 == "soc" ] && echo `soc_temp` > ${dir}soc_tmp
 	[ $1 == "client" ] && get_client
 	[ $1 == "test" ] && send test
 	exit
