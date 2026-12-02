@@ -11,9 +11,7 @@ bark_failure() {
 bark_encrypt() {
 	local encrypted
 	[ -n "$bark_encryption_key" ] || { bark_failure missing_key '请填写 Bark 加密密钥'; return 1; }
-	if ! command -v pushbot-bark-crypto >/dev/null; then
-		bark_failure missing_crypto '请先安装加密组件 pushbot-bark-crypto'
-	elif encrypted=$({ printf '%s\n' "$bark_encryption_key"; printf '%s' "$1"; } | pushbot-bark-crypto); then
+	if encrypted=$({ printf '%s\n' "$bark_encryption_key"; printf '%s' "$1"; } | ucode /usr/bin/pushbot/bark-encrypt.uc); then
 		printf '%s' "$encrypted"
 		return 0
 	else

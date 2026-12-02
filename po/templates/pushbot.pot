@@ -1280,9 +1280,6 @@ msgstr ""
 msgid "Bark encryption key"
 msgstr ""
 
-msgid "Install pushbot-bark-crypto and match the AES-GCM key in Bark. Enter 16, 24, or 32 ASCII characters. Leave blank to keep the saved key."
-msgstr ""
-
 msgid "HTTP Basic authentication"
 msgstr ""
 
@@ -1344,9 +1341,6 @@ msgid "Enter the Bark encryption key."
 msgstr ""
 
 msgid "Enter the Bark device token."
-msgstr ""
-
-msgid "Install pushbot-bark-crypto to enable Bark push encryption."
 msgstr ""
 
 msgid "Bark authentication failed. Check the username and password."

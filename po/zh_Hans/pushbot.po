@@ -1530,9 +1530,6 @@ msgstr "Bark 推送加密"
 msgid "Bark encryption key"
 msgstr "Bark 加密密钥"
 
-msgid "Install pushbot-bark-crypto and match the AES-GCM key in Bark. Enter 16, 24, or 32 ASCII characters. Leave blank to keep the saved key."
-msgstr "安装 pushbot-bark-crypto，并输入与 Bark 一致的 AES-GCM 密钥。密钥须为 16、24 或 32 个 ASCII 字符。留空时保留已保存的密钥。"
-
 msgid "HTTP Basic authentication"
 msgstr "HTTP Basic 认证"
 
@@ -1595,9 +1592,6 @@ msgstr "请填写 Bark 加密密钥。"
 
 msgid "Enter the Bark device token."
 msgstr "请填写 Bark 设备令牌。"
-
-msgid "Install pushbot-bark-crypto to enable Bark push encryption."
-msgstr "启用 Bark 推送加密前请先安装 pushbot-bark-crypto。"
 
 msgid "Bark authentication failed. Check the username and password."
 msgstr "Bark 服务器认证失败。请检查用户名和密码。"

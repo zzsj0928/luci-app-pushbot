@@ -85,8 +85,6 @@ function validate_bark_settings(data, previous, secrets) {
 			return setting_error('bark_encryption', translate("Turn off push encryption before clearing the saved key."));
 		if (!secrets.key && !previous.bark_encryption_key)
 			return setting_error('bark_encryption_key', translate("Enter the Bark encryption key."));
-		if (!access("/usr/bin/pushbot-bark-crypto", "x"))
-			return setting_error('bark_encryption_key', translate("Install pushbot-bark-crypto to enable Bark push encryption."));
 	}
 	return null;
 }
@@ -102,7 +100,6 @@ function bark_test_result(code) {
 	case 'missing_token': return { ok: false, field: 'bark_token', error: translate("Enter the Bark device token.") };
 	case 'missing_key': return { ok: false, field: 'bark_encryption_key', error: translate("Enter the Bark encryption key.") };
 	case 'invalid_key': return { ok: false, field: 'bark_encryption_key', error: translate("Enter a 16, 24, or 32 character ASCII encryption key.") };
-	case 'missing_crypto': return { ok: false, field: 'bark_encryption_key', error: translate("Install pushbot-bark-crypto to enable Bark push encryption.") };
 	case 'auth_failed': return { ok: false, field: 'bark_basic_password', error: translate("Bark authentication failed. Check the username and password.") };
 	case 'connection_failed': return { ok: false, field: 'bark_srv', error: translate("Could not connect to Bark. Check the server address and network.") };
 	case 'too_long': return { ok: false, error: translate("The Bark message is too large. Shorten it or use compact mode.") };
