@@ -1,6 +1,7 @@
 #!/bin/sh
 
 . /usr/bin/pushbot/package_manager.sh
+. /usr/bin/pushbot/bark.sh
 
 # 读取设置文件
 function get_config(){
@@ -22,6 +23,8 @@ function read_config(){
 	"up_timeout" "down_timeout" "timeout_retry_count" "thread_num" "soc_code" "pve_host" "pve_port"\
 	"err_enable" "err_sheep_enable" "err_device_aliases" "network_err_event" "system_time_event" "autoreboot_time" "network_restart_time" "public_ip_event" "public_ip_retry_count" \
 	"jsonpath" "dd_webhook" "we_webhook" "pp_token" "pp_channel" "pp_webhook" "pp_topic_enable" "pp_topic" "fs_webhook" "pushdeer_key" "pushdeer_srv_enable" "pushdeer_srv" "bark_srv_enable" "bark_srv" "bark_token" "bark_sound" "bark_icon" "bark_icon_enable" "bark_level" "ntfy_srv_enable" "ntfy_server" "ntfy_topic" "ntfy_token_enable" "ntfy_token" "ntfy_priority" "gotify_server" "gotify_token" "gotify_priority" "wxpusher_app_token" "wxpusher_uids_enable" "wxpusher_uids" "wxpusher_topics_enable" "wxpusher_topics" \
+	"bark_volume" "bark_call" "bark_url" "bark_archive" "bark_report_level" "bark_report_group" "bark_report_ttl" "bark_report_id" \
+	"bark_encryption" "bark_encryption_key" "bark_basic_enable" "bark_basic_user" "bark_basic_password" \
 	"font_title" "font_success" "font_fail" "font_client" "font_module"
 	
 	# WxPusher: 根据 enable 状态处理数组，未 enable 的直接设为空数组
@@ -100,15 +103,17 @@ function read_config(){
 	[ -z "$up_timeout" ] || [ "$up_timeout" -eq "0" ] && up_timeout="2"
 	[ -z "$down_timeout" ] || [ "$down_timeout" -eq "0" ] && down_timeout="20";down_timeout=`expr ${down_timeout} / 2 + 1`
 	[ -z "$timeout_retry_count" ] && timeout_retry_count="2";[ "$timeout_retry_count" -eq "0" ] && timeout_retry_count="1"
-	[ ! -z "$bark_token" ] && [ -z "$bark_srv" ] && bark_srv="https://api.day.app"
+	[ "${jsonpath##*/}" != "bark.json" ] && [ -n "$bark_token" ] && [ -z "$bark_srv" ] && bark_srv="https://api.day.app"
 	[ ! -z "$pushdeer_key" ] && [ -z "$pushdeer_srv" ] && pushdeer_srv="https://api2.pushdeer.com"
 	
 # 字符串读取
 	str_title_start=`/usr/bin/jq -r '.str_title_start' ${jsonpath}`
 	str_title_end=`/usr/bin/jq -r '.str_title_end' ${jsonpath}`
 	# 命令替换会剥离尾随换行; json 值为纯换行(如 ntfy 的 "\n")时会被剥成空, 加哨兵 X 保护
-	str_linefeed=`/usr/bin/jq -r '.str_linefeed' ${jsonpath}; printf X`
-	str_splitline=`/usr/bin/jq -r '.str_splitline' ${jsonpath}; printf X`
+	local jq_string=-r
+	[ "${jsonpath##*/}" = "bark.json" ] && jq_string=-j
+	str_linefeed=`/usr/bin/jq "$jq_string" '.str_linefeed' ${jsonpath}; printf X`
+	str_splitline=`/usr/bin/jq "$jq_string" '.str_splitline' ${jsonpath}; printf X`
 	str_linefeed="${str_linefeed%X}"
 	str_splitline="${str_splitline%X}"
 	str_space=`/usr/bin/jq -r '.str_space' ${jsonpath}`
@@ -385,6 +390,10 @@ table_grid_wrap() {
 
 # 推送
 function diy_send(){
+	if [ "${3##*/}" = "bark.json" ]; then
+		bark_send "$1" "$2" event
+		return $?
+	fi
 	# ntfy: 纯文本消息(body=内容) + Title/Priority/Token headers(移动端不渲染 markdown, 用纯文本)
 	if ( echo "${3}"|grep -q "ntfy" ); then
 		# topic 固定使用设备名称(device_name)
@@ -2711,18 +2720,26 @@ function send(){
 
 	[ ! -z "$device_name" ] && local send_title="【$device_name】${send_title}"
 	[ -z "$send_content" ] && local send_content="${str_splitline}${str_title_start} 我遇到了一个难题${str_title_end}${str_linefeed}${str_tab}定时发送选项错误，你没有选择需要发送的项目，该怎么办呢${str_splitline}"
-	# 去掉开头 str_splitline 字面(避免与模板"时间后换行"叠加成 3 空行)
-	send_content=$(printf '%s' "$send_content" | sed 's/^\\n\\n---\\n\\n//; s/^\\n\\n//')
-	# 清洗双引号为单引号, 避免 eval echo 展开模板后破坏 JSON(飞书等卡片模板对特殊字符敏感)
-	send_title=`echo "$send_title"|tr '"' "'"`
-	send_content=`echo "$send_content"|tr '"' "'"`
-	device_name=`echo "$device_name"|tr '"' "'"`
+	if [ "${jsonpath##*/}" = "bark.json" ]; then
+		send_content=${send_content#"$str_splitline"}
+	else
+		# 去掉开头 str_splitline 字面，避免与模板的时间换行叠加
+		send_content=$(printf '%s' "$send_content" | sed 's/^\\n\\n---\\n\\n//; s/^\\n\\n//')
+		# 清洗双引号为单引号, 避免 eval echo 展开模板后破坏 JSON(飞书等卡片模板对特殊字符敏感)
+		send_title=`echo "$send_title"|tr '"' "'"`
+		send_content=`echo "$send_content"|tr '"' "'"`
+		device_name=`echo "$device_name"|tr '"' "'"`
+	fi
 	# WxPusher: 检查 uid 和 topics 是否至少有一个
 	if ( echo "${jsonpath}"|grep -q "wxpusher" ) && [ "$wxpusher_uids" = "[]" ] && [ "$wxpusher_topics" = "[]" ]; then
 		echo "`date "+%Y-%m-%d %H:%M:%S"` 【！！！】WxPusher：User IDs 或 Topic IDs 至少填写一个" >> ${logfile}
 		return 1
 	fi
-	[ "$send_disturb" -eq "0" ] && diy_send "${send_title}" "${send_content}" "${jsonpath}" >/dev/null 2>&1
+	if [ "${jsonpath##*/}" = "bark.json" ]; then
+		[ "$send_disturb" -eq "0" ] && bark_send "$send_title" "$send_content" "${1:-report}" >/dev/null 2>&1
+	else
+		[ "$send_disturb" -eq "0" ] && diy_send "$send_title" "$send_content" "$jsonpath" >/dev/null 2>&1
+	fi
 	local send_rc=$?
 	if [ ! -z "$1" ]; then
 		[ $send_rc -ne 0 ] && echo "`date "+%Y-%m-%d %H:%M:%S"` 【！！！】渠道测试失败，请检查网络或设置信息" >> ${logfile} || echo "`date "+%Y-%m-%d %H:%M:%S"` ${disturb_text}渠道测试完成" >> ${logfile}
@@ -2737,6 +2754,14 @@ SCRIPT_ARG="$1"
 
 # 初始化
 read_config
+
+if [ "$1" = test ] && [ "${jsonpath##*/}" = bark.json ]; then
+	# A channel test checks delivery without triggering a critical alert or waiting for DND to end.
+	bark_level=passive
+	bark_send "【${device_name:-PushBot}】发送测试" 'Bark 渠道测试' test || exit 1
+	printf 'BARK_TEST:accepted\n'
+	exit 0
+fi
 
 # ── 流量数据源探测（缓存到 /tmp，OpenWrt 重启后重新探测） ──
 function init_traffic_source() {
@@ -2982,10 +3007,12 @@ while [ "$pushbot_enable" = "1" ]; do
 	if [ ! -f "${dir}send_enable.lock" ] && [ ! -z "$title" ] && [ ! -z "$content" ]; then
 		[ ! -z "$device_name" ] && title="【$device_name】$title"
 		( echo "$lite_enable"|grep -q "content" ) && content="$title"
-		# 清洗双引号为单引号，避免 eval echo 展开模板后破坏 JSON（与 send() 一致）
-		title=`echo "$title"|tr '"' "'"`
-		content=`echo "$content"|tr '"' "'"`
-		device_name=`echo "$device_name"|tr '"' "'"`
+		if [ "${jsonpath##*/}" != "bark.json" ]; then
+			# 清洗双引号为单引号，避免 eval echo 展开模板后破坏 JSON（与 send() 一致）
+			title=`echo "$title"|tr '"' "'"`
+			content=`echo "$content"|tr '"' "'"`
+			device_name=`echo "$device_name"|tr '"' "'"`
+		fi
 		# WxPusher: 检查 uid 和 topics 是否至少有一个
 		if ( echo "${jsonpath}"|grep -q "wxpusher" ) && [ "$wxpusher_uids" = "[]" ] && [ "$wxpusher_topics" = "[]" ]; then
 			echo "`date "+%Y-%m-%d %H:%M:%S"` 【！！！】WxPusher：User IDs 或 Topic IDs 至少填写一个" >> ${logfile}
