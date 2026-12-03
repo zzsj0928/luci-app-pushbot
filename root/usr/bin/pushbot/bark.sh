@@ -153,7 +153,7 @@ BARK_CRYPTO_REPO="https://github.com/zzsj0928/pushbot-bark-crypto"
 bark_crypto_feed_base() {
 	local feed
 	feed=$(uci -q get pushbot.pushbot.bark_crypto_feed)
-	[ -n "$feed" ] || feed="https://cdn.jsdelivr.net/gh/zzsj0928/pushbot-bark-crypto@feed"
+	[ -n "$feed" ] || feed="https://cdn.jsdelivr.net/gh/zzsj0928/pushbot-bark-crypto@feed/feed"
 	printf '%s' "${feed%/}"
 }
 
