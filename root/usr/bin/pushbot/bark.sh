@@ -146,14 +146,14 @@ bark_send() {
 # ── Bark 加密组件（pushbot-bark-crypto）自动安装 ─────────────────
 # 组件是独立仓库按架构发布的小包，本包不携带、不锁定其版本。
 # feed 地址由 uci pushbot.pushbot.bark_crypto_feed 覆盖（镜像/自建源），
-# 默认走 jsDelivr 托管组件仓库的 feed 分支：固定链接、永不含版本号，
+# 默认走组件仓库 feed 分支的 raw 直连：固定链接、永不含版本号、推送即新鲜（无 CDN 滞后），
 # 索引内容随组件仓库发布自动更新，架构由 opkg/apk 自行筛选。
 BARK_CRYPTO_REPO="https://github.com/zzsj0928/pushbot-bark-crypto"
 
 bark_crypto_feed_base() {
 	local feed
 	feed=$(uci -q get pushbot.pushbot.bark_crypto_feed)
-	[ -n "$feed" ] || feed="https://cdn.jsdelivr.net/gh/zzsj0928/pushbot-bark-crypto@feed/feed"
+	[ -n "$feed" ] || feed="https://raw.githubusercontent.com/zzsj0928/pushbot-bark-crypto/feed/feed"
 	printf '%s' "${feed%/}"
 }
 

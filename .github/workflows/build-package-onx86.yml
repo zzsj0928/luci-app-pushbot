@@ -110,7 +110,6 @@ jobs:
           echo CONFIG_TARGET_x86_64=y >> .config
           echo CONFIG_TARGET_x86_64_DEVICE_generic=y >> .config
           echo CONFIG_PACKAGE_${{ env.PLUGIN_NAME }}=y >> .config
-          echo CONFIG_PACKAGE_pushbot-bark-crypto=m >> .config
           echo CONFIG_PACKAGE_luci-i18n-pushbot-zh-cn=y >> .config
           echo CONFIG_LUCI_LANG_zh_Hans=y >> .config
 
@@ -168,7 +167,6 @@ jobs:
           mkdir -p pkgs
           find openwrt/bin/packages -name "luci-app-pushbot*" -exec cp {} pkgs/ \;
           find openwrt/bin/packages -name "luci-i18n-pushbot*" -exec cp {} pkgs/ \;
-          find openwrt/bin/packages -type f \( -name "pushbot-bark-crypto*.ipk" -o -name "pushbot-bark-crypto*.apk" \) -exec cp {} pkgs/ \;
           echo "=== 产物 ==="
           ls -lh pkgs/
 
