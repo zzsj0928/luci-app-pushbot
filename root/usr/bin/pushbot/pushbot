@@ -1049,7 +1049,7 @@ function pushbot_cron(){
 	function re_cron(){
 		# 不再 stop/start cron：该操作在高频执行时存在竞态（stop 后 start 失败
 		# → procd 服务对象被删除 → crond 永久死亡 → 所有定时任务静默失效，
-		# 已实测 6/14 台因此挂掉）。busybox crond 每分钟检测 crontab mtime
+		# 实测确会因此挂掉）。busybox crond 每分钟检测 crontab mtime
 		# 自动重读，改写 crontab 后无需任何重启动作。
 		:
 	}
