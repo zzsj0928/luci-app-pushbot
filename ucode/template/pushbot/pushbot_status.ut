@@ -2790,6 +2790,8 @@ cuSub.appendChild(mkBtn('{{ _('Traffic DND') }}',cdOn,function(on){updateFlagInp
 	var router_temp = PB_bool('router_temp');
 	var router_wan = PB_bool('router_wan');
 	var client_list = PB_bool('client_list');
+	/* 流量子开关缺省为开：老配置没有该选项时保持原有推送行为 */
+	var client_list_traffic = PB_val('client_list_traffic', '1') === '1';
 	var google_check_count = PB_val('google_check_count', '3');
 
 	var card = document.createElement('div');
@@ -2983,11 +2985,35 @@ cuSub.appendChild(mkBtn('{{ _('Traffic DND') }}',cdOn,function(on){updateFlagInp
 				e.preventDefault();on=!on;updateFlagInput(f.opt, on);
 				b.className='pushbot-choice-button '+(on?'is-on':'is-off');
 				if(f.opt==='router_wan') wanNote.style.display = on ? '' : 'none';
+				if(f.opt==='client_list') trfWrap.style.display = on ? '' : 'none';
 			});
 			fc.appendChild(b);
 		});
 		contentBody.appendChild(fc);
 		contentBody.appendChild(wanNote);
+
+		/* 流量子开关：从属于"客户端列表"，仅其点亮时出现 */
+		var trfWrap=document.createElement('div');
+		trfWrap.style.cssText='margin-top:6px;padding-left:18px';
+		trfWrap.style.display=client_list?'':'none';
+		var trf=document.createElement('div');
+		trf.className='pushbot-choice-list';
+		var trfOn=client_list_traffic;
+		var trfBtn=document.createElement('button');trfBtn.type='button';
+		trfBtn.className='pushbot-choice-button '+(trfOn?'is-on':'is-off');
+		trfBtn.innerHTML='<span>{{ _('Include traffic') }}</span>';
+		trfBtn.addEventListener('click',function(e){
+			e.preventDefault();trfOn=!trfOn;updateFlagInput('client_list_traffic', trfOn);
+			trfBtn.className='pushbot-choice-button '+(trfOn?'is-on':'is-off');
+		});
+		trf.appendChild(trfBtn);
+		trfWrap.appendChild(trf);
+		var trfNote=document.createElement('div');
+		trfNote.className='pushbot-inline-description';
+		trfNote.style.cssText='margin:2px 0 0 2px;font-size:12px;color:inherit;opacity:0.75';
+		trfNote.textContent='{{ _('When off, the client list no longer includes total traffic.') }}';
+		trfWrap.appendChild(trfNote);
+		contentBody.appendChild(trfWrap);
 
 		/* bottom row: push title + global connectivity timeout */
 		var br = document.createElement('div');
@@ -4320,6 +4346,7 @@ var PB_LABELS = {
 	crontab:'{{ _('Scheduled tasks') }}', regular_time:'{{ _('Scheduled time') }}', regular_time_2:'{{ _('Scheduled time 2') }}', regular_time_3:'{{ _('Scheduled time 3') }}',
 	interval_time:'{{ _('Interval send') }}', send_title:'{{ _('Push title') }}',
 	router_status:'{{ _('Router status') }}', router_temp:'{{ _('Router temperature') }}', router_wan:'{{ _('WAN status') }}', client_list:'{{ _('Device list') }}',
+	client_list_traffic:'{{ _('Include traffic') }}',
 	google_check_count:'{{ _('Network check retries') }}',
 	pushbot_up:'{{ _('WAN redial') }}', pushbot_down:'{{ _('WAN offline') }}', cpuload_enable:'{{ _('CPU load') }}', cpuload:'{{ _('CPU threshold') }}',
 	temperature_enable:'{{ _('Temperature monitor') }}', temperature:'{{ _('Temperature threshold') }}',

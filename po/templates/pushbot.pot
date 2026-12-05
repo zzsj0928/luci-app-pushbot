@@ -414,6 +414,9 @@ msgstr ""
 msgid "Ignore list"
 msgstr ""
 
+msgid "Include traffic"
+msgstr ""
+
 msgid "Instant notification preview (example, updates with colors)"
 msgstr ""
 
@@ -914,6 +917,9 @@ msgid "WAN status"
 msgstr ""
 
 msgid "Warning"
+msgstr ""
+
+msgid "When off, the client list no longer includes total traffic."
 msgstr ""
 
 msgid "When the traffic source is nlbwmon, resetting the traffic database at midnight has no effect. Are you sure you want to enable it?"
