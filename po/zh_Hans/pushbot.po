@@ -428,6 +428,9 @@ msgstr "忽略列表内设备"
 msgid "Ignore list"
 msgstr "忽略列表"
 
+msgid "Include traffic"
+msgstr "包含流量"
+
 msgid "Instant notification preview (example, updates with colors)"
 msgstr "即时通知 预览（示例，随左侧颜色实时变化）"
 
@@ -974,6 +977,9 @@ msgstr "WiFi 连接提醒"
 
 msgid "Warning"
 msgstr "警告"
+
+msgid "When off, the client list no longer includes total traffic."
+msgstr "关闭后，客户端列表不再附带总计流量。"
 
 msgid "When the traffic source is nlbwmon, resetting the traffic database at midnight has no effect. Are you sure you want to enable it?"
 msgstr "当前流量源为 nlbwmon，每天零点重置流量数据库不会生效。确定要启用吗？"
