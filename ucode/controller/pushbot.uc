@@ -61,7 +61,7 @@ function validate_bark_settings(data, previous, secrets) {
 	if (mode == "1" || (!mode && server)) {
 		if (!server)
 			return setting_error('bark_srv', translate("Enter the self-hosted Bark server address."));
-		let parsed = type(server) == 'string' && match(server, /^(https?):\/\/([^\/@%\s?#]+)(\/[^?#]*)?$/);
+		let parsed = type(server) == 'string' && match(server, /^(https?):\/\/([^\/@%[:space:]?#]+)(\/[^?#]*)?$/);
 		if (!parsed || match(server, /[[:space:][:cntrl:]\\]/))
 			return setting_error('bark_srv', translate("Enter a valid Bark server address starting with http:// or https://."));
 		if (basic_enabled) {
